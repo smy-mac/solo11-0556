@@ -1,0 +1,110 @@
+{
+  "events": [
+    {
+      "command": "load",
+      "input": {
+        "scene": "beta-reverse",
+        "event": "start",
+        "rules": 1,
+        "mode": "joint",
+        "expected_revision": 0,
+        "segments": {
+          "A": {
+            "lower_f": 0,
+            "lower_c": 0,
+            "upper_f": 8,
+            "upper_c": 0,
+            "target": 10,
+            "cliff_gap": 4,
+            "dune": 2,
+            "fence": 0,
+            "fence_capacity": 0,
+            "water": 4,
+            "salt": 0,
+            "water_capacity": 6,
+            "cover": 1
+          },
+          "B": {
+            "lower_f": 0,
+            "lower_c": 0,
+            "upper_f": 0,
+            "upper_c": 0,
+            "target": 10,
+            "cliff_gap": 4,
+            "dune": 1,
+            "fence": 0,
+            "fence_capacity": 2,
+            "water": 4,
+            "salt": 0,
+            "water_capacity": 6,
+            "cover": 1
+          }
+        }
+      }
+    },
+    {
+      "command": "step",
+      "input": {
+        "scene": "beta-reverse",
+        "event": "beat-1",
+        "tick": 1,
+        "expected_revision": 1,
+        "wave": {
+          "A": 0,
+          "B": 0
+        },
+        "batches": [],
+        "speed": 4,
+        "direction": "AB",
+        "clear": {
+          "A": false,
+          "B": false
+        },
+        "irrigation": {
+          "A": {
+            "litres": 0,
+            "grams_per_litre": 0,
+            "evaporation": 0
+          },
+          "B": {
+            "litres": 0,
+            "grams_per_litre": 0,
+            "evaporation": 0
+          }
+        }
+      }
+    },
+    {
+      "command": "step",
+      "input": {
+        "scene": "beta-reverse",
+        "event": "beat-2",
+        "tick": 2,
+        "expected_revision": 2,
+        "wave": {
+          "A": 0,
+          "B": 0
+        },
+        "batches": [],
+        "speed": 2,
+        "direction": "BA",
+        "clear": {
+          "A": false,
+          "B": false
+        },
+        "irrigation": {
+          "A": {
+            "litres": 0,
+            "grams_per_litre": 0,
+            "evaporation": 0
+          },
+          "B": {
+            "litres": 0,
+            "grams_per_litre": 0,
+            "evaporation": 0
+          }
+        }
+      }
+    }
+  ]
+}

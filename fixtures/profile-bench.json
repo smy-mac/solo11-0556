@@ -1,0 +1,65 @@
+{
+  "events": [
+    {
+      "command": "load",
+      "input": {
+        "scene": "profile-bench",
+        "event": "start",
+        "rules": 1,
+        "mode": "profile",
+        "expected_revision": 0,
+        "segments": {
+          "A": {
+            "lower_f": 4,
+            "lower_c": 0,
+            "upper_f": 0,
+            "upper_c": 0,
+            "target": 10,
+            "cliff_gap": 4
+          },
+          "B": {
+            "lower_f": 0,
+            "lower_c": 0,
+            "upper_f": 0,
+            "upper_c": 0,
+            "target": 10,
+            "cliff_gap": 4
+          }
+        }
+      }
+    },
+    {
+      "command": "profile",
+      "input": {
+        "scene": "profile-bench",
+        "event": "beat-1",
+        "tick": 1,
+        "expected_revision": 1,
+        "wave": {
+          "A": 4,
+          "B": 4
+        },
+        "batches": [
+          {
+            "batch": "partial",
+            "segment": "A",
+            "f": 3,
+            "c": 1
+          },
+          {
+            "batch": "too-large",
+            "segment": "A",
+            "f": 4,
+            "c": 3
+          },
+          {
+            "batch": "finish",
+            "segment": "A",
+            "f": 3,
+            "c": 3
+          }
+        ]
+      }
+    }
+  ]
+}

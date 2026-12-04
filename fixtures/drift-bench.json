@@ -1,0 +1,66 @@
+{
+  "events": [
+    {
+      "command": "load",
+      "input": {
+        "scene": "drift-bench",
+        "event": "start",
+        "rules": 1,
+        "mode": "drift",
+        "expected_revision": 0,
+        "segments": {
+          "A": {
+            "upper_f": 8,
+            "dune": 0,
+            "fence": 0,
+            "fence_capacity": 0
+          },
+          "B": {
+            "upper_f": 0,
+            "dune": 0,
+            "fence": 2,
+            "fence_capacity": 2
+          }
+        }
+      }
+    },
+    {
+      "command": "drift",
+      "input": {
+        "scene": "drift-bench",
+        "event": "beat-1",
+        "tick": 1,
+        "expected_revision": 1,
+        "speed": 2,
+        "direction": "AB",
+        "clear": {
+          "A": false,
+          "B": false
+        },
+        "cover_before": {
+          "A": 0,
+          "B": 0
+        }
+      }
+    },
+    {
+      "command": "drift",
+      "input": {
+        "scene": "drift-bench",
+        "event": "beat-2",
+        "tick": 2,
+        "expected_revision": 2,
+        "speed": 2,
+        "direction": "AB",
+        "clear": {
+          "A": false,
+          "B": true
+        },
+        "cover_before": {
+          "A": 0,
+          "B": 0
+        }
+      }
+    }
+  ]
+}

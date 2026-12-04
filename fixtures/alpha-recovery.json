@@ -1,0 +1,124 @@
+{
+  "events": [
+    {
+      "command": "load",
+      "input": {
+        "scene": "alpha-recovery",
+        "event": "start",
+        "rules": 1,
+        "mode": "joint",
+        "expected_revision": 0,
+        "segments": {
+          "A": {
+            "lower_f": 8,
+            "lower_c": 4,
+            "upper_f": 0,
+            "upper_c": 0,
+            "target": 10,
+            "cliff_gap": 4,
+            "dune": 0,
+            "fence": 0,
+            "fence_capacity": 0,
+            "water": 4,
+            "salt": 0,
+            "water_capacity": 6,
+            "cover": 0
+          },
+          "B": {
+            "lower_f": 0,
+            "lower_c": 0,
+            "upper_f": 0,
+            "upper_c": 0,
+            "target": 10,
+            "cliff_gap": 4,
+            "dune": 0,
+            "fence": 0,
+            "fence_capacity": 0,
+            "water": 4,
+            "salt": 0,
+            "water_capacity": 6,
+            "cover": 0
+          }
+        }
+      }
+    },
+    {
+      "command": "step",
+      "input": {
+        "scene": "alpha-recovery",
+        "event": "beat-1",
+        "tick": 1,
+        "expected_revision": 1,
+        "wave": {
+          "A": 4,
+          "B": 0
+        },
+        "batches": [
+          {
+            "batch": "oversize",
+            "segment": "A",
+            "f": 3,
+            "c": 2
+          }
+        ],
+        "speed": 0,
+        "direction": "AB",
+        "clear": {
+          "A": false,
+          "B": false
+        },
+        "irrigation": {
+          "A": {
+            "litres": 0,
+            "grams_per_litre": 0,
+            "evaporation": 0
+          },
+          "B": {
+            "litres": 0,
+            "grams_per_litre": 0,
+            "evaporation": 0
+          }
+        }
+      }
+    },
+    {
+      "command": "step",
+      "input": {
+        "scene": "alpha-recovery",
+        "event": "beat-2",
+        "tick": 2,
+        "expected_revision": 2,
+        "wave": {
+          "A": 0,
+          "B": 0
+        },
+        "batches": [
+          {
+            "batch": "replacement",
+            "segment": "A",
+            "f": 3,
+            "c": 1
+          }
+        ],
+        "speed": 0,
+        "direction": "AB",
+        "clear": {
+          "A": false,
+          "B": false
+        },
+        "irrigation": {
+          "A": {
+            "litres": 0,
+            "grams_per_litre": 0,
+            "evaporation": 0
+          },
+          "B": {
+            "litres": 0,
+            "grams_per_litre": 0,
+            "evaporation": 0
+          }
+        }
+      }
+    }
+  ]
+}
