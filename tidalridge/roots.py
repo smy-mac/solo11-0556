@@ -5,13 +5,17 @@ def salinity(row):
     return str(Fraction(row['salt'], row['water'])) if row['water'] else None
 
 
-def advance(row, segment, wave, irrigation, bed_delta, record):
+def advance(row, segment, wave, irrigation, bed_delta, record, rules=1):
     litres = irrigation['litres']
     salt = litres * irrigation['grams_per_litre']
     total_water = row['water'] + wave + litres
     total_salt = row['salt'] + 2 * wave + salt
     drainage = max(0, total_water - row['water_capacity'])
-    drained_salt = total_salt * drainage // total_water if total_water else 0
+    if rules == 1:
+        drained_salt = total_salt * drainage // total_water if total_water else 0
+    else:
+        # rules 2: exact rational salt split; zero-water beats drain no salt.
+        drained_salt = Fraction(total_salt * drainage, total_water) if total_water else Fraction(0)
     evaporation = min(irrigation['evaporation'], total_water - drainage)
     root = f'{segment}.root'
     for kind, material, amount, source, destination in (

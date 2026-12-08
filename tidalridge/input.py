@@ -60,7 +60,8 @@ def validate(command, data):
     if command == 'load':
         fields(data, common + 'rules mode segments'.split())
         integer(data['expected_revision'], 0, 0)
-        integer(data['rules'], 1, 1)
+        integer(data['rules'], 1, 2)
+        require(data['rules'] == 1 or data['mode'] == 'joint', 'INVALID_RULES')
         mode = data['mode']
         require(mode in (*GROUPS, 'joint'), 'INVALID_MODE')
         fields(data['segments'], ENDS)

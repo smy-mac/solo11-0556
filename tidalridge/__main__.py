@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import sqlite3
 
-from . import audit, coast, storage
+from . import audit, coast, handover, storage
 from .input import InputError, identifier, integer, read
 
 
@@ -51,7 +51,7 @@ def main(argv=None):
     subs = parser.add_subparsers(dest='command', required=True)
     for command in ('init', 'demo'):
         subs.add_parser(command)
-    for command in ('load', 'profile', 'drift', 'roots', 'step'):
+    for command in ('load', 'profile', 'drift', 'roots', 'step', 'handover'):
         subs.add_parser(command).add_argument('--input', required=True, help='UTF-8 JSON 文件')
     for command in ('show', 'audit'):
         sub = subs.add_parser(command)
@@ -74,7 +74,7 @@ def main(argv=None):
         with storage.connect(args.db, readonly=command in ('show', 'audit')) as db:
             if command == 'init':
                 storage.init(db)
-                result = {'schema_version': 1}
+                result = {'schema_version': storage.SCHEMA_VERSION}
             elif command == 'show':
                 db.execute('BEGIN')
                 result = storage.show(db, args.scene, args.revision)
@@ -83,6 +83,8 @@ def main(argv=None):
                 code = 0 if result['ok'] else 1
             elif command == 'demo':
                 result = demo(db)
+            elif command == 'handover':
+                result = handover.issue(db, data)
             else:
                 result = coast.submit(db, command, data)
     except (InputError, ValueError, RecursionError) as exc:

@@ -1,4 +1,5 @@
 import json
+from fractions import Fraction
 
 from . import barrier, drift, profile, repair, roots, storage
 from .input import ENDS, canonical, identifier, require, validate
@@ -13,6 +14,11 @@ def initialize(db, data):
         config = {k: row[k] for k in ('target', 'cliff_gap', 'fence_capacity', 'water_capacity') if k in row}
         storage.insert(db, 'config', scene=scene, segment=segment, **config)
     state = {segment: dict(row) for segment, row in state.items()}
+    if data['rules'] == 2:
+        # Rules-2 ledgers carry exact rationals from the opening balance on.
+        for row in state.values():
+            if 'salt' in row:
+                row['salt'] = Fraction(row['salt'])
     for row in state.values():
         if 'target' in row:
             row['cliff'] = 'CUT' if repair.gap(row) >= row['cliff_gap'] else 'STABLE'
@@ -24,16 +30,22 @@ def initialize(db, data):
     return state
 
 
-def advance(db, command, data, state, revision, fault):
+def advance(db, command, data, state, revision, fault, rules=1):
     scene = data['scene']
     sequence = 0
 
     def record(subsystem, segment, kind, material, amount, source, destination):
         nonlocal sequence
         sequence += 1
-        storage.insert(db, f'{subsystem}_entries', scene=scene, revision=revision,
-                       sequence=sequence, segment=segment, kind=kind, material=material,
-                       amount=amount, source=source, destination=destination)
+        payload = dict(scene=scene, revision=revision, sequence=sequence, segment=segment, kind=kind,
+                       material=material, source=source, destination=destination)
+        if isinstance(amount, Fraction):
+            # Exact rational: keep the integer column NULL and store the
+            # lossless simplest-fraction string beside it.
+            payload.update(amount=None, amount_text=str(amount))
+        else:
+            payload.update(amount=amount)
+        storage.insert(db, f'{subsystem}_entries', **payload)
 
     if command in ('profile', 'step'):
         profile.erode(state, data['wave'], record)
@@ -50,7 +62,8 @@ def advance(db, command, data, state, revision, fault):
         for segment in ENDS:
             row = state[segment]
             delta = row['bed_delta'] if command == 'step' else data['bed_delta'][segment]
-            roots.advance(row, segment, data['wave'][segment], data['irrigation'][segment], delta, record)
+            roots.advance(row, segment, data['wave'][segment], data['irrigation'][segment], delta, record,
+                          rules=rules)
 
 
 def submit(db, command, data, fault=None):
@@ -69,10 +82,11 @@ def submit(db, command, data, fault=None):
         if command == 'load':
             state = initialize(db, data)
             revision, tick = 1, 0
+            rules = data['rules']
         else:
             old = storage.event_at(db, scene)
             require(old is not None, 'UNKNOWN_SCENE')
-            mode = db.execute('SELECT mode FROM scenes WHERE scene=?', (scene,)).fetchone()[0]
+            mode, rules = db.execute('SELECT mode, rules FROM scenes WHERE scene=?', (scene,)).fetchone()
             require(command == ('step' if mode == 'joint' else mode), 'COMMAND_CONFLICT')
             tick = data['tick']
             require(tick == old['tick'] + 1, 'TICK_CONFLICT')
@@ -87,7 +101,7 @@ def submit(db, command, data, fault=None):
         storage.insert(db, 'events', scene=scene, revision=revision, tick=tick, event=event,
                        command=command, request=request)
         if command != 'load':
-            advance(db, command, data, state, revision, fault)
+            advance(db, command, data, state, revision, fault, rules=rules)
         storage.persist(db, scene, revision, state)
         receipt = storage.show(db, scene, revision)
         db.execute('UPDATE events SET receipt=? WHERE scene=? AND revision=?',
