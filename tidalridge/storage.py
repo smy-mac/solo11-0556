@@ -3,7 +3,7 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
-from .input import canonical, require
+from .input import ENDS, canonical, require
 from .repair import gap
 from .roots import salinity
 
@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE TABLE IF NOT EXISTS config (
     scene TEXT REFERENCES scenes(scene), segment TEXT,
     target INTEGER, cliff_gap INTEGER, fence_capacity INTEGER, water_capacity INTEGER,
+    lower_f_capacity INTEGER,
     PRIMARY KEY(scene, segment)
 );
 CREATE TABLE IF NOT EXISTS batches (
@@ -97,6 +98,12 @@ def event_at(db, scene, revision=None):
     if revision is None:
         return db.execute('SELECT * FROM events WHERE scene=? ORDER BY revision DESC LIMIT 1', (scene,)).fetchone()
     return db.execute('SELECT * FROM events WHERE scene=? AND revision=?', (scene, revision)).fetchone()
+
+
+def lesson(db, scene):
+    row = db.execute('SELECT COUNT(*) FROM config WHERE scene=? AND lower_f_capacity IS NOT NULL',
+                     (scene,)).fetchone()
+    return row[0] == len(ENDS)
 
 
 def persist(db, scene, revision, state):

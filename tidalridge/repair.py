@@ -19,6 +19,7 @@ def apply_batches(state, batches, record):
         row = state[segment]
         fine, coarse = batch['f'], batch['c']
         before, cliff = gap(row), row['cliff']
+        capacity = row.get('lower_f_capacity')
         reason = None
         if cliff != 'CUT':
             reason = 'NO_CUT'
@@ -28,6 +29,8 @@ def apply_batches(state, batches, record):
             reason = 'EXCEEDS_GAP'
         elif not coarse <= fine <= 3 * coarse:
             reason = 'BAD_MIX'
+        elif capacity is not None and row['lower_f'] + fine > capacity:
+            reason = 'EXCEEDS_CAPACITY'
         else:
             row['lower_f'] += fine
             row['lower_c'] += coarse

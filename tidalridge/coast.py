@@ -10,7 +10,7 @@ def initialize(db, data):
     storage.insert(db, 'scenes', scene=scene, mode=data['mode'], rules=data['rules'])
     state = data['segments']
     for segment, row in state.items():
-        config = {k: row[k] for k in ('target', 'cliff_gap', 'fence_capacity', 'water_capacity') if k in row}
+        config = {k: row[k] for k in ('target', 'cliff_gap', 'fence_capacity', 'water_capacity', 'lower_f_capacity') if k in row}
         storage.insert(db, 'config', scene=scene, segment=segment, **config)
     state = {segment: dict(row) for segment, row in state.items()}
     for row in state.values():
@@ -36,7 +36,10 @@ def advance(db, command, data, state, revision, fault):
                        amount=amount, source=source, destination=destination)
 
     if command in ('profile', 'step'):
-        profile.erode(state, data['wave'], record)
+        if command == 'profile' and 'lower_f_capacity' in state[ENDS[0]]:
+            profile.swap(state, data['wave'], data['gates'], data['outfalls'], data['diversion'], record)
+        else:
+            profile.erode(state, data['wave'], record)
         repair.update_cliffs(state)
         for index, result in enumerate(repair.apply_batches(state, data['batches'], record), 1):
             storage.insert(db, 'batches', scene=scene, revision=revision, sequence=index, **result)
@@ -65,7 +68,7 @@ def submit(db, command, data, fault=None):
         if old is not None:
             require(old['command'] == command and old['request'] == request, 'EVENT_CONFLICT')
             return json.loads(old['receipt'])
-        validate(command, data)
+        validate(command, data, lesson=command == 'profile' and storage.lesson(db, scene))
         if command == 'load':
             state = initialize(db, data)
             revision, tick = 1, 0
