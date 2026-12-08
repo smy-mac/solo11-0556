@@ -24,7 +24,7 @@ def initialize(db, data):
     return state
 
 
-def advance(db, command, data, state, revision, fault):
+def advance(db, command, data, state, revision, fault, balance=None):
     scene = data['scene']
     sequence = 0
 
@@ -35,6 +35,15 @@ def advance(db, command, data, state, revision, fault):
                        sequence=sequence, segment=segment, kind=kind, material=material,
                        amount=amount, source=source, destination=destination)
 
+    plan = None
+    if command == 'step' and balance is not None:
+        plan = roots.plan(state, data['wave'], data['watering'], data.get('prefer', 'water'), balance)
+        for segment in ENDS:
+            choice = plan[segment]
+            storage.insert(db, 'watering', scene=scene, revision=revision, segment=segment,
+                           litres=choice['litres'], window=choice['window'])
+        balance['water'] -= sum(choice['litres'] for choice in plan.values())
+        balance['quota'] -= sum(choice['drained_salt'] for choice in plan.values())
     if command in ('profile', 'step'):
         profile.erode(state, data['wave'], record)
         repair.update_cliffs(state)
@@ -50,7 +59,12 @@ def advance(db, command, data, state, revision, fault):
         for segment in ENDS:
             row = state[segment]
             delta = row['bed_delta'] if command == 'step' else data['bed_delta'][segment]
-            roots.advance(row, segment, data['wave'][segment], data['irrigation'][segment], delta, record)
+            if plan is not None:
+                choice = plan[segment]
+                roots.advance_staged(row, segment, data['wave'][segment], choice['litres'], choice['window'],
+                                     data['watering'][segment]['evaporation'], delta, record)
+            else:
+                roots.advance(row, segment, data['wave'][segment], data['irrigation'][segment], delta, record)
 
 
 def submit(db, command, data, fault=None):
@@ -65,15 +79,20 @@ def submit(db, command, data, fault=None):
         if old is not None:
             require(old['command'] == command and old['request'] == request, 'EVENT_CONFLICT')
             return json.loads(old['receipt'])
-        validate(command, data)
+        balance = None
         if command == 'load':
+            validate(command, data)
             state = initialize(db, data)
             revision, tick = 1, 0
+            if 'bucket' in data:
+                balance = dict(data['bucket'])
         else:
             old = storage.event_at(db, scene)
             require(old is not None, 'UNKNOWN_SCENE')
             mode = db.execute('SELECT mode FROM scenes WHERE scene=?', (scene,)).fetchone()[0]
             require(command == ('step' if mode == 'joint' else mode), 'COMMAND_CONFLICT')
+            balance = storage.balance_at(db, scene, old['revision'])
+            validate(command, data, bucket=balance is not None)
             tick = data['tick']
             require(tick == old['tick'] + 1, 'TICK_CONFLICT')
             require(data['expected_revision'] == old['revision'], 'VERSION_CONFLICT')
@@ -87,8 +106,10 @@ def submit(db, command, data, fault=None):
         storage.insert(db, 'events', scene=scene, revision=revision, tick=tick, event=event,
                        command=command, request=request)
         if command != 'load':
-            advance(db, command, data, state, revision, fault)
+            advance(db, command, data, state, revision, fault, balance)
         storage.persist(db, scene, revision, state)
+        if balance is not None:
+            storage.insert(db, 'balances', scene=scene, revision=revision, **balance)
         receipt = storage.show(db, scene, revision)
         db.execute('UPDATE events SET receipt=? WHERE scene=? AND revision=?',
                    (canonical(receipt), scene, revision))

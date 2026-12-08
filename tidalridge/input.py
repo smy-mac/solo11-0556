@@ -52,17 +52,25 @@ def groups(mode):
     return tuple(GROUPS) if mode == 'joint' else (mode,)
 
 
-def validate(command, data):
+def validate(command, data, bucket=False):
     require(type(data) is dict, 'INVALID_OBJECT')
     identifier(data.get('scene'))
     identifier(data.get('event'))
     common = 'scene event expected_revision'.split()
     if command == 'load':
-        fields(data, common + 'rules mode segments'.split())
+        top = common + 'rules mode segments'.split()
+        if 'bucket' in data:
+            top.append('bucket')
+        fields(data, top)
         integer(data['expected_revision'], 0, 0)
         integer(data['rules'], 1, 1)
         mode = data['mode']
         require(mode in (*GROUPS, 'joint'), 'INVALID_MODE')
+        if 'bucket' in data:
+            require(mode == 'joint', 'INVALID_BUCKET')
+            fields(data['bucket'], ('water', 'quota'))
+            integer(data['bucket']['water'])
+            integer(data['bucket']['quota'])
         fields(data['segments'], ENDS)
         names = {key for group in groups(mode) for key in GROUPS[group].split()}
         for row in data['segments'].values():
@@ -81,7 +89,13 @@ def validate(command, data):
     for group in groups(mode):
         names.update(ACTIONS[group].split())
     extras = {'drift': ['cover_before'], 'roots': ['wave', 'bed_delta']}
-    fields(data, names.union(extras.get(mode, [])))
+    names = names.union(extras.get(mode, []))
+    if bucket:
+        names.discard('irrigation')
+        names.add('watering')
+        if 'prefer' in data:
+            names.add('prefer')
+    fields(data, names)
     integer(data['expected_revision'])
     integer(data['tick'], 1, 256)
     for name, low, high in [('wave', 0, 1000), ('bed_delta', -1000, 1000), ('cover_before', 0, 3)]:
@@ -100,6 +114,19 @@ def validate(command, data):
             fields(row, ('litres', 'grams_per_litre', 'evaporation'))
             for value in row.values():
                 integer(value)
+    if 'watering' in data:
+        fields(data['watering'], ENDS)
+        for row in data['watering'].values():
+            fields(row, ('litres_min', 'litres_max', 'window', 'min_water', 'max_salt', 'evaporation'))
+            integer(row['litres_min'])
+            integer(row['litres_max'])
+            require(row['litres_min'] <= row['litres_max'], 'INVALID_WATERING')
+            require(row['window'] in ('pre', 'post', 'any'), 'INVALID_WINDOW')
+            integer(row['min_water'])
+            integer(row['max_salt'])
+            integer(row['evaporation'])
+    if 'prefer' in data:
+        require(data['prefer'] in ('water', 'salt'), 'INVALID_PREFER')
     if 'batches' in data:
         require(type(data['batches']) is list and len(data['batches']) <= 16, 'INVALID_BATCHES')
         for batch in data['batches']:

@@ -5,7 +5,8 @@ from contextlib import closing
 from . import coast, storage
 from .input import require
 
-TABLES = ('config', *storage.ENTITIES, 'batches', 'profile_entries', 'drift_entries', 'roots_entries')
+TABLES = ('config', *storage.ENTITIES, 'batches', 'profile_entries', 'drift_entries', 'roots_entries',
+          'balances', 'watering')
 SAND = {'F': ('lower_f', 'upper_f', 'dune', 'fence'), 'C': ('lower_c', 'upper_c')}
 
 
@@ -67,6 +68,7 @@ def replay(db, scene):
     if not events:
         return dict(ok=False, scene=scene, revision=1, entity='events', difference={'missing': 1})
     entries = []
+    initial_balance = None
     with closing(sqlite3.connect(':memory:', isolation_level=None)) as copy:
         copy.row_factory = sqlite3.Row
         copy.execute('PRAGMA foreign_keys=ON')
@@ -109,8 +111,19 @@ def replay(db, scene):
             current = actual['segments']
             if revision == 1:
                 initial = current
+                initial_balance = actual.get('balances')
             entries.extend(actual['entries'])
             totals = balances(initial, current, entries)
+            if initial_balance is not None:
+                drawn = sum(entry['amount'] for entry in entries if entry['kind'] == 'irrigation_water')
+                drained = sum(entry['amount'] for entry in entries if entry['kind'] == 'drain_salt')
+                now = actual['balances']
+                totals['bucket'] = dict(initial=initial_balance['water'], outgoing=drawn,
+                                        remaining=now['water'],
+                                        difference=initial_balance['water'] - drawn - now['water'])
+                totals['quota'] = dict(initial=initial_balance['quota'], outgoing=drained,
+                                       remaining=now['quota'],
+                                       difference=initial_balance['quota'] - drained - now['quota'])
             for entity, ledger in totals.items():
                 if ledger['difference']:
                     return mismatch(entity, ledger)

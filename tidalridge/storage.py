@@ -37,6 +37,17 @@ CREATE TABLE IF NOT EXISTS batches (
     FOREIGN KEY(scene, revision) REFERENCES events(scene, revision),
     FOREIGN KEY(scene, segment) REFERENCES config(scene, segment)
 );
+CREATE TABLE IF NOT EXISTS balances (
+    scene TEXT, revision INTEGER, water INTEGER NOT NULL, quota INTEGER NOT NULL,
+    PRIMARY KEY(scene, revision),
+    FOREIGN KEY(scene, revision) REFERENCES events(scene, revision)
+);
+CREATE TABLE IF NOT EXISTS watering (
+    scene TEXT, revision INTEGER, segment TEXT, litres INTEGER NOT NULL, window TEXT,
+    PRIMARY KEY(scene, revision, segment),
+    FOREIGN KEY(scene, revision) REFERENCES events(scene, revision),
+    FOREIGN KEY(scene, segment) REFERENCES config(scene, segment)
+);
 '''
 
 
@@ -99,6 +110,12 @@ def event_at(db, scene, revision=None):
     return db.execute('SELECT * FROM events WHERE scene=? AND revision=?', (scene, revision)).fetchone()
 
 
+def balance_at(db, scene, revision):
+    row = db.execute('SELECT water, quota FROM balances WHERE scene=? AND revision=?',
+                     (scene, revision)).fetchone()
+    return dict(row) if row is not None else None
+
+
 def persist(db, scene, revision, state):
     for table, columns in ENTITIES.items():
         keys = columns.split()
@@ -136,9 +153,12 @@ def snapshot(db, scene, revision):
 
 
 def rows_at(db, table, scene, revision):
-    ordering = 'segment' if table in ENTITIES or table == 'config' else 'sequence'
     if table == 'config':
         return [dict(row) for row in db.execute('SELECT * FROM config WHERE scene=? ORDER BY segment', (scene,))]
+    if table == 'balances':
+        return [dict(row) for row in db.execute('SELECT * FROM balances WHERE scene=? AND revision=?',
+                                                (scene, revision))]
+    ordering = 'segment' if table in ENTITIES or table == 'watering' else 'sequence'
     return [dict(row) for row in db.execute(
         f'SELECT * FROM {table} WHERE scene=? AND revision=? ORDER BY {ordering}', (scene, revision))]
 
@@ -152,7 +172,15 @@ def show(db, scene, revision=None):
         for row in rows_at(db, f'{subsystem}_entries', scene, revision):
             entries.append(dict(row, subsystem=subsystem, id=f'{scene}:{revision}:{row["sequence"]}'))
     mode, rules = db.execute('SELECT mode, rules FROM scenes WHERE scene=?', (scene,)).fetchone()
-    return dict(scene=scene, revision=revision, tick=event['tick'], event=event['event'], mode=mode,
-                rules=rules, segments=snapshot(db, scene, revision), command=event['command'],
-                request=json.loads(event['request']), batches=rows_at(db, 'batches', scene, revision),
-                entries=sorted(entries, key=lambda entry: entry['sequence']))
+    receipt = dict(scene=scene, revision=revision, tick=event['tick'], event=event['event'], mode=mode,
+                   rules=rules, segments=snapshot(db, scene, revision), command=event['command'],
+                   request=json.loads(event['request']), batches=rows_at(db, 'batches', scene, revision),
+                   entries=sorted(entries, key=lambda entry: entry['sequence']))
+    balance = balance_at(db, scene, revision)
+    if balance is not None:
+        receipt['balances'] = balance
+    orders = rows_at(db, 'watering', scene, revision)
+    if orders:
+        receipt['watering'] = {row['segment']: dict(litres=row['litres'], window=row['window'])
+                               for row in orders}
+    return receipt
