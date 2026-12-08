@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import sqlite3
 
-from . import audit, coast, storage
+from . import audit, coast, storage, wind_credit
 from .input import InputError, identifier, integer, read
 
 
@@ -51,13 +51,16 @@ def main(argv=None):
     subs = parser.add_subparsers(dest='command', required=True)
     for command in ('init', 'demo'):
         subs.add_parser(command)
-    for command in ('load', 'profile', 'drift', 'roots', 'step'):
+    for command in ('load', 'profile', 'drift', 'roots', 'step',
+                    'credit-open', 'credit-query', 'credit-sign', 'credit-redeem'):
         subs.add_parser(command).add_argument('--input', required=True, help='UTF-8 JSON 文件')
     for command in ('show', 'audit'):
         sub = subs.add_parser(command)
         sub.add_argument('--scene', required=True)
         if command == 'show':
             sub.add_argument('--revision', type=int)
+    credit_show = subs.add_parser('credit-show')
+    credit_show.add_argument('--book', required=True)
     args = parser.parse_args(argv)
     code = 0
     try:
@@ -66,12 +69,15 @@ def main(argv=None):
             identifier(args.scene)
         if command == 'show' and args.revision is not None:
             integer(args.revision, 1, 257)
+        if command == 'credit-show':
+            identifier(args.book)
         if hasattr(args, 'input'):
             try:
                 data = read(args.input)
             except OSError as exc:
                 raise InputError('INPUT_FILE') from exc
-        with storage.connect(args.db, readonly=command in ('show', 'audit')) as db:
+        readonly = command in ('show', 'audit', 'credit-show', 'credit-query')
+        with storage.connect(args.db, readonly=readonly) as db:
             if command == 'init':
                 storage.init(db)
                 result = {'schema_version': 1}
@@ -83,6 +89,16 @@ def main(argv=None):
                 code = 0 if result['ok'] else 1
             elif command == 'demo':
                 result = demo(db)
+            elif command == 'credit-open':
+                result = wind_credit.open_book(db, data)
+            elif command == 'credit-query':
+                result = wind_credit.query_book(db, data)
+            elif command == 'credit-sign':
+                result = wind_credit.sign_order(db, data)
+            elif command == 'credit-redeem':
+                result = wind_credit.redeem_order(db, data)
+            elif command == 'credit-show':
+                result = wind_credit.show_book(db, args.book)
             else:
                 result = coast.submit(db, command, data)
     except (InputError, ValueError, RecursionError) as exc:
